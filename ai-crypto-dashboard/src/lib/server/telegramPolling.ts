@@ -1,6 +1,6 @@
 import { env } from '$env/dynamic/private';
 import { handleTelegramCommand } from '$lib/server/telegramCommandRouter';
-import { sendTelegramMessage } from '$lib/server/telegram';
+import { isAllowedTelegramChat, sendTelegramMessage } from '$lib/server/telegram';
 
 interface TelegramUpdate {
 	update_id: number;
@@ -80,6 +80,10 @@ async function pollLoop(): Promise<void> {
 			const text = update.message?.text?.trim();
 			const chatId = update.message?.chat?.id;
 			if (!text || typeof chatId !== 'number') {
+				continue;
+			}
+			if (!isAllowedTelegramChat(chatId)) {
+				console.warn(`Telegram command ignored: chat=${chatId} is not allowed.`);
 				continue;
 			}
 

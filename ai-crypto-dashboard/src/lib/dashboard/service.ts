@@ -58,18 +58,6 @@ export async function loadNewsPipeline(coins: CoinData[]): Promise<NewsPipelineD
 	}));
 	const alerts = await generateAlerts(marketData, sentimentLabel);
 
-	if (alerts.length > 0) {
-		try {
-			await fetch('/api/alerts/send', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ alerts })
-			});
-		} catch (error) {
-			console.error('Error sending alerts to Telegram:', error);
-		}
-	}
-
 	return {
 		news,
 		newsSentiment,

@@ -26,52 +26,19 @@ export async function getCachedNews(limit = 10): Promise<NewsItem[]> {
 		}
 
 		const news: NewsItem[] = await response.json();
+		if (!Array.isArray(news)) {
+			throw new Error('Invalid news response');
+		}
 
-		// Update cache
+		if (news.length === 0) {
+			return newsCache ? newsCache.data.slice(0, limit) : [];
+		}
+
+		// Update cache only with real news, never with placeholder items.
 		newsCache = { data: news, timestamp: now };
-
 		return news.slice(0, limit);
 	} catch (error) {
 		console.error('Error fetching news:', error);
-		// Return mock data as fallback
-		return getMockNews(limit);
+		return newsCache ? newsCache.data.slice(0, limit) : [];
 	}
-}
-
-// Mock data for development/fallback
-function getMockNews(limit: number): NewsItem[] {
-	const mockNews = [
-		{
-			title: 'Bitcoin Surges Past $80,000 as Institutional Demand Grows',
-			url: 'https://www.coindesk.com/',
-			source: 'CryptoNews',
-			published_at: new Date().toISOString()
-		},
-		{
-			title: 'Ethereum Layer 2 Solutions Gain Traction with Lower Fees',
-			url: 'https://cointelegraph.com/tags/ethereum',
-			source: 'BlockchainDaily',
-			published_at: new Date(Date.now() - 3600000).toISOString()
-		},
-		{
-			title: 'TON Ecosystem Expands with New DeFi Protocols',
-			url: 'https://ton.org/',
-			source: 'TON News',
-			published_at: new Date(Date.now() - 7200000).toISOString()
-		},
-		{
-			title: 'Regulatory Clarity Boosts Crypto Market Sentiment',
-			url: 'https://www.theblock.co/regulation',
-			source: 'CryptoReg',
-			published_at: new Date(Date.now() - 10800000).toISOString()
-		},
-		{
-			title: 'Stablecoins See Record Adoption in Cross-Border Payments',
-			url: 'https://www.coindesk.com/tag/stablecoins/',
-			source: 'FinTech Today',
-			published_at: new Date(Date.now() - 14400000).toISOString()
-		}
-	];
-
-	return mockNews.slice(0, limit);
 }

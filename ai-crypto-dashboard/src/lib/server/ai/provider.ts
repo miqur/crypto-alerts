@@ -8,6 +8,8 @@ const DEFAULT_FREE_MODELS = [
 	'qwen/qwen-2.5-7b-instruct:free'
 ];
 const MODELS_CACHE_TTL_MS = 10 * 60 * 1000;
+const AI_REQUEST_TIMEOUT_MS = 25 * 1000;
+const AI_MAX_OUTPUT_TOKENS = 800;
 
 interface OpenRouterChoice {
 	message?: {
@@ -46,17 +48,26 @@ export async function generateAIResponseWithMeta(prompt: string): Promise<AIProv
 	let lastError = 'Unknown OpenRouter error';
 
 	for (const model of models) {
-		const response = await fetch(OPENROUTER_URL, {
-			method: 'POST',
-			headers: {
-				Authorization: `Bearer ${apiKey}`,
-				'Content-Type': 'application/json'
-			},
-			body: JSON.stringify({
-				model,
-				messages: [{ role: 'user', content: prompt }]
-			})
-		});
+		let response: Response;
+		try {
+			response = await fetch(OPENROUTER_URL, {
+				method: 'POST',
+				headers: {
+					Authorization: `Bearer ${apiKey}`,
+					'Content-Type': 'application/json'
+				},
+				body: JSON.stringify({
+					model,
+					messages: [{ role: 'user', content: prompt }],
+					max_tokens: AI_MAX_OUTPUT_TOKENS
+				}),
+				signal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS)
+			});
+		} catch (error) {
+			lastError = `model=${model}, request failed: ${error instanceof Error ? error.message : String(error)}`;
+			console.warn(`OpenRouter request failed, trying next model: ${model}`);
+			continue;
+		}
 
 		if (!response.ok) {
 			const errorText = await response.text();
@@ -111,7 +122,8 @@ async function getAvailableFreeModels(apiKey: string): Promise<string[]> {
 			headers: {
 				Authorization: `Bearer ${apiKey}`,
 				'Content-Type': 'application/json'
-			}
+			},
+			signal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS)
 		});
 
 		if (!response.ok) {

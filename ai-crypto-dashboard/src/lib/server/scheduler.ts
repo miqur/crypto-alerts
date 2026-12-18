@@ -100,24 +100,11 @@ async function fetchMarketData(): Promise<MarketCoin[]> {
 async function fetchNewsHeadlines(): Promise<string[]> {
 	try {
 		const items = await getServerCryptoNews(10);
-		const headlines = items
-			.map((item) => item.title?.trim() ?? '')
-			.filter((title) => title.length > 0);
-		return headlines.length > 0 ? headlines : getFallbackHeadlines();
+		return items.map((item) => item.title?.trim() ?? '').filter((title) => title.length > 0);
 	} catch (error) {
 		console.warn('Failed to fetch news for scheduler:', error);
-		return getFallbackHeadlines();
+		return [];
 	}
-}
-
-function getFallbackHeadlines(): string[] {
-	return [
-		'Bitcoin holds key levels as institutional demand remains steady',
-		'Ethereum ecosystem sees continued developer and DeFi activity',
-		'Market participants watch macro data for next crypto direction',
-		'Stablecoin usage grows in cross-border payments',
-		'Altcoins trade mixed as traders wait for a breakout trigger'
-	];
 }
 
 const ALERT_DEDUP_STATE_KEY = '__cryptoSchedulerAlertDedup__';

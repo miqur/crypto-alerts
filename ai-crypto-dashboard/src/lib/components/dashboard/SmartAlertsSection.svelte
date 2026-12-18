@@ -1,6 +1,5 @@
 <script lang="ts">
 	import type { Alert } from '$lib/alerts/generateAlerts';
-	import StatusDisplay from '$lib/components/dashboard/StatusDisplay.svelte';
 
 	let { alerts = [], alertsLoading = false }: { alerts?: Alert[]; alertsLoading?: boolean } = $props();
 

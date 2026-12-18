@@ -2,6 +2,13 @@
 
 Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
 
+## Environment
+
+Copy `.env.example` to `.env` and configure at least `DASHBOARD_PASSWORD`,
+`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, and `OPENROUTER_API_KEY`.
+The dashboard and its API are protected by HTTP Basic Auth; `/healthz` remains
+public, and the Telegram webhook requires `TELEGRAM_WEBHOOK_SECRET`.
+
 ## Creating a project
 
 If you're seeing this, you've probably already done this step. Congrats!

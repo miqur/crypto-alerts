@@ -128,8 +128,8 @@ export async function generateAlerts(
 		return Math.abs(b.priceChange24h) - Math.abs(a.priceChange24h);
 	});
 
-	// Limit to top 5 alerts
-	return alerts.slice(0, 5);
+	// Only directional signals are actionable; neutral/uncertain output is not an alert.
+	return alerts.filter((alert) => alert.signal !== 'uncertain').slice(0, 5);
 }
 
 function getSignalType(

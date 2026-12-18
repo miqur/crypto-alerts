@@ -61,6 +61,10 @@
 		</div>
 	{:else if newsError}
 		<StatusDisplay type="error" title="Ошибка новостей" subtitle={newsError} />
+	{:else if news.length === 0}
+		<p class="rounded-xl border border-slate-600/70 bg-slate-800/70 p-4 text-sm text-slate-300">
+			Новости временно недоступны. Попробуйте обновить позже.
+		</p>
 	{:else}
 		<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
 			{#each news.slice(0, 10) as item (item.url)}

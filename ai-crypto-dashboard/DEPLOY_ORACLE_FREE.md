@@ -39,10 +39,15 @@ nano .env
 
 Required values:
 
+- `DASHBOARD_PASSWORD` (HTTP Basic Auth password; choose a long random value)
+- `DASHBOARD_USERNAME` (optional, defaults to `admin`)
 - `TELEGRAM_BOT_TOKEN`
-- `TELEGRAM_CHAT_ID` (optional for command replies, still useful for scheduler)
+- `TELEGRAM_CHAT_ID` (owner chat; required for alerts and the default bot allowlist)
+- `TELEGRAM_ALLOWED_CHAT_IDS` (optional extra allowed chat IDs, comma-separated)
+- `TELEGRAM_WEBHOOK_SECRET` (required only in webhook mode)
 - `OPENROUTER_API_KEY`
 - `OPENROUTER_MODEL`
+- `APP_BASE_URL` (optional public origin for `/healthz` hints)
 - `ALERT_INTERVAL`
 - `ALERT_TEST_MODE`
 
@@ -112,12 +117,13 @@ sudo certbot --nginx -d <YOUR_DOMAIN>
 
 ### Webhook mode (optional)
 
-Use:
+Set `TELEGRAM_UPDATES_MODE=webhook` and the same random `TELEGRAM_WEBHOOK_SECRET`
+in the server environment and in `setWebhook`:
 
 ```bash
 curl -X POST "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook" \
   -H "Content-Type: application/json" \
-  -d '{"url":"https://<YOUR_DOMAIN>/api/telegram/webhook"}'
+  -d '{"url":"https://<YOUR_DOMAIN>/api/telegram/webhook","secret_token":"<TELEGRAM_WEBHOOK_SECRET>"}'
 ```
 
 If you stay on polling, disable webhook:

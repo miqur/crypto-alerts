@@ -30,6 +30,17 @@ export function getTelegramReplyKeyboardRemove(): TelegramReplyMarkup {
 	return { remove_keyboard: true };
 }
 
+export function isAllowedTelegramChat(chatId: number): boolean {
+	const raw = [env.TELEGRAM_ALLOWED_CHAT_IDS ?? '', env.TELEGRAM_CHAT_ID ?? ''].join(',');
+	const allowedIds = raw
+		.split(/[,\s]+/)
+		.map((value) => value.trim())
+		.filter((value) => value.length > 0)
+		.map((value) => Number(value))
+		.filter((value) => Number.isSafeInteger(value));
+	return allowedIds.includes(chatId);
+}
+
 export function ensureTelegramBotMenuConfigured(): void {
 	const g = globalThis as typeof globalThis & Record<string, boolean | undefined>;
 	if (g[TELEGRAM_MENU_REGISTERED_KEY]) {
