@@ -7,6 +7,7 @@ import { generateAIResponseWithMeta } from '$lib/server/ai/provider';
 import { getServerCryptoNews } from '$lib/server/cryptoNews';
 import { runAlertCheck } from '$lib/server/scheduler';
 import { getTelegramReplyKeyboardRemove, type TelegramReplyMarkup } from '$lib/server/telegram';
+import { getWowForeverNotes, WOW_FOREVER_NOTES_SOURCE_URL } from '$lib/server/wowForeverNotes';
 
 const knownUsers = new Set<number>();
 const btcPriceHistory: Array<{ price: number; timestamp: number }> = [];
@@ -24,6 +25,8 @@ const SLASH_COMMANDS = new Set([
 	'/alerts',
 	'/btc',
 	'/news',
+	'/forever_notes',
+	'/forever-notes',
 	'/currency',
 	'/healthz',
 	'/llm'
@@ -115,7 +118,7 @@ export async function handleTelegramCommand(
 	let reply: string;
 	let parseMode: 'HTML' | undefined;
 	// Always ask Telegram client to hide legacy reply keyboards.
-	let replyMarkup: TelegramReplyMarkup | undefined = getTelegramReplyKeyboardRemove();
+	const replyMarkup: TelegramReplyMarkup | undefined = getTelegramReplyKeyboardRemove();
 	switch (command) {
 		case '/start':
 			clearLlmPending(chatId);
@@ -157,6 +160,12 @@ export async function handleTelegramCommand(
 			clearLlmPending(chatId);
 			reply = await buildCryptoNewsMessage();
 			break;
+		case '/forever_notes':
+		case '/forever-notes':
+			clearLlmPending(chatId);
+			reply = await buildWowForeverNotesMessage();
+			parseMode = 'HTML';
+			break;
 		case '/llm': {
 			const rest = normalized.replace(/^\/llm\s*/i, '').trim();
 			if (rest.length === 0) {
@@ -171,7 +180,7 @@ export async function handleTelegramCommand(
 		default:
 			clearLlmPending(chatId);
 			reply = command.startsWith('/')
-				? `Неизвестная команда.\n\nДоступно:\n/start\n/help\n/status\n/alerts\n/btc\n/news\n/currency\n/healthz\n/llm <запрос>\n\nПодсказка: Menu или «/» у поля ввода.\n\n${formatTelegramSleepHint()}`
+				? `Неизвестная команда.\n\nДоступно:\n/start\n/help\n/status\n/alerts\n/btc\n/news\n/forever_notes\n/currency\n/healthz\n/llm <запрос>\n\nПодсказка: Menu или «/» у поля ввода.\n\n${formatTelegramSleepHint()}`
 				: await buildAIGenericReply(normalized, false);
 			break;
 	}
@@ -245,6 +254,75 @@ async function buildCryptoNewsMessage(): Promise<string> {
 	}
 }
 
+const FOREVER_NOTES_LIMIT = 3;
+const FOREVER_NOTES_FEED_LIMIT = 10;
+const FOREVER_NOTES_SUMMARY_MAX_LENGTH = 320;
+const WOW_FOREVER_CHANGE_TITLE_PATTERN =
+	/исправлен|изменени|обновлени|патч|корректировк|хотфикс|правк|нововведен|баланс|примечания к разработке|заметки разработчиков/i;
+
+async function buildWowForeverNotesMessage(): Promise<string> {
+	const latestNotes = await getWowForeverNotes(FOREVER_NOTES_FEED_LIMIT);
+	if (latestNotes.length === 0) {
+		return escapeTelegramHtml(
+			'Не удалось загрузить последние изменения WoW: Forever. Попробуйте позже.'
+		);
+	}
+	const changeNotes = latestNotes.filter((note) =>
+		WOW_FOREVER_CHANGE_TITLE_PATTERN.test(note.title)
+	);
+	const notes = (changeNotes.length > 0 ? changeNotes : latestNotes).slice(0, FOREVER_NOTES_LIMIT);
+
+	const lines: string[] = [
+		'<b>📜 WoW: Forever — последние изменения</b>',
+		'<i>Русская лента EXWIND · сообщения Blizzard</i>',
+		`<i>Обновлено: ${escapeTelegramHtml(formatMinskTime())}</i>`,
+		''
+	];
+
+	for (let i = 0; i < notes.length; i += 1) {
+		const note = notes[i];
+		lines.push(`<b>${i + 1}. ${escapeTelegramHtml(note.title)}</b>`);
+
+		const metaParts: string[] = [];
+		if (note.publishedAt) {
+			metaParts.push(formatNewsPublishedAt(note.publishedAt));
+		}
+		if (note.author) {
+			metaParts.push(note.author);
+		}
+		if (metaParts.length > 0) {
+			lines.push(`<i>${escapeTelegramHtml(metaParts.join(' · '))}</i>`);
+		}
+		if (note.summary) {
+			lines.push(escapeTelegramHtml(formatNoteSummary(note.summary)));
+		}
+		lines.push(`<a href="${escapeTelegramHtml(note.url)}">Читать подробнее</a>`, '');
+	}
+
+	const sourceUrl = escapeTelegramHtml(WOW_FOREVER_NOTES_SOURCE_URL);
+	lines.push(`<i>Источник: <a href="${sourceUrl}">EXWIND — WoW: Forever</a></i>`);
+	return lines.join('\n');
+}
+
+function formatNoteSummary(summary: string): string {
+	const normalized = summary.trim();
+	if (!normalized) {
+		return '';
+	}
+	const truncated = truncateText(normalized, FOREVER_NOTES_SUMMARY_MAX_LENGTH);
+	const ending = /[.!?…]$/.test(truncated) ? '' : '…';
+	return `${truncated}${ending}`;
+}
+
+function truncateText(text: string, maxLength: number): string {
+	const chars = Array.from(text);
+	if (chars.length <= maxLength) {
+		return text;
+	}
+	const truncated = chars.slice(0, maxLength - 1).join('');
+	return `${truncated.trimEnd()}…`;
+}
+
 function formatNewsPublishedAt(iso: string): string {
 	try {
 		const d = new Date(iso);
@@ -274,6 +352,7 @@ function buildStartMessage(chatId: number): string {
 		'/btc — быстрый статус по BTC',
 		'/currency — курсы USD/BYN по банкам',
 		'/news — топ-5 свежих новостей крипторынка',
+		'/forever_notes — последние изменения WoW: Forever (на русском)',
 		'/healthz — доступность сервиса и пробуждение инстанса',
 		'/llm <запрос> — универсальный режим (обычная LLM)',
 		'',
@@ -294,6 +373,7 @@ function buildHelpMessage(): string {
 		'<code>/alerts</code> — топ сигналов',
 		'<code>/btc</code> — Bitcoin',
 		'<code>/news</code> — новости',
+		'<code>/forever_notes</code> (или <code>/forever-notes</code>) — последние изменения WoW: Forever',
 		'<code>/currency</code> — USD/BYN',
 		'<code>/healthz</code> — сервис + пробуждение',
 		'<code>/llm</code> — универсальный ИИ',

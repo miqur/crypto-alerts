@@ -55,6 +55,10 @@ async function registerTelegramBotCommands(): Promise<void> {
 		{ command: 'alerts', description: '🚨 Топ сигналов по рынку' },
 		{ command: 'btc', description: '₿ Курс и импульс Bitcoin' },
 		{ command: 'news', description: '📰 Топ-5 новостей крипторынка' },
+		{
+			command: 'forever_notes',
+			description: '📜 forever-notes — последние изменения WoW: Forever'
+		},
 		{ command: 'currency', description: '💱 USD/BYN — курсы НБРБ и банков' },
 		{ command: 'healthz', description: '✅ Доступность сервиса' },
 		{ command: 'llm', description: '🤖 Универсальный ИИ: /llm ваш вопрос' }
