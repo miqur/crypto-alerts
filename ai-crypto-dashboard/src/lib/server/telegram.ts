@@ -8,6 +8,7 @@
  *    TELEGRAM_CHAT_ID=your_chat_id_here
  */
 
+import { createHash } from 'node:crypto';
 import { env } from '$env/dynamic/private';
 
 interface TelegramResponse {
@@ -25,6 +26,8 @@ export type TelegramReplyMarkup = {
 };
 
 const TELEGRAM_MENU_REGISTERED_KEY = '__cryptoTelegramSetMyCommandsDone__';
+const TELEGRAM_WEBHOOK_REGISTERED_KEY = '__cryptoTelegramSetWebhookDone__';
+const TELEGRAM_WEBHOOK_SECRET_PATTERN = /^[A-Za-z0-9_-]{1,256}$/;
 
 export function getTelegramReplyKeyboardRemove(): TelegramReplyMarkup {
 	return { remove_keyboard: true };
@@ -39,6 +42,62 @@ export function isAllowedTelegramChat(chatId: number): boolean {
 		.map((value) => Number(value))
 		.filter((value) => Number.isSafeInteger(value));
 	return allowedIds.includes(chatId);
+}
+
+export function getTelegramWebhookSecret(): string | null {
+	const configuredSecret = env.TELEGRAM_WEBHOOK_SECRET?.trim();
+	if (configuredSecret && TELEGRAM_WEBHOOK_SECRET_PATTERN.test(configuredSecret)) {
+		return configuredSecret;
+	}
+	const botToken = env.TELEGRAM_BOT_TOKEN?.trim();
+	if (!botToken) {
+		return null;
+	}
+	return createHash('sha256').update(`crypto-dashboard-webhook:${botToken}`).digest('hex');
+}
+
+export function ensureTelegramWebhookConfigured(): void {
+	const g = globalThis as typeof globalThis & Record<string, boolean | undefined>;
+	if (g[TELEGRAM_WEBHOOK_REGISTERED_KEY]) {
+		return;
+	}
+	g[TELEGRAM_WEBHOOK_REGISTERED_KEY] = true;
+	void registerTelegramWebhook().catch((err) => {
+		console.error('Telegram setWebhook failed:', err);
+	});
+}
+
+async function registerTelegramWebhook(): Promise<void> {
+	const botToken = env.TELEGRAM_BOT_TOKEN?.trim();
+	const secret = getTelegramWebhookSecret();
+	const baseUrl = (env.APP_BASE_URL?.trim() || env.RENDER_EXTERNAL_URL?.trim() || '').replace(
+		/\/+$/,
+		''
+	);
+	if (!botToken || !secret || !baseUrl) {
+		console.warn(
+			'Telegram setWebhook skipped: TELEGRAM_BOT_TOKEN and a public base URL are required.'
+		);
+		return;
+	}
+
+	const response = await fetch(`https://api.telegram.org/bot${botToken}/setWebhook`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({
+			url: `${baseUrl}/api/telegram/webhook`,
+			secret_token: secret,
+			allowed_updates: ['message']
+		}),
+		signal: AbortSignal.timeout(10_000)
+	});
+
+	const data = (await response.json()) as TelegramResponse;
+	if (!data.ok) {
+		console.error('Telegram setWebhook error:', data.description);
+		return;
+	}
+	console.log('Telegram webhook registered (setWebhook).');
 }
 
 export function ensureTelegramBotMenuConfigured(): void {

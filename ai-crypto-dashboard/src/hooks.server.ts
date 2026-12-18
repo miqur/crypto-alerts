@@ -2,7 +2,10 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import type { Handle } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import { startAlertScheduler } from '$lib/server/scheduler';
-import { ensureTelegramBotMenuConfigured } from '$lib/server/telegram';
+import {
+	ensureTelegramBotMenuConfigured,
+	ensureTelegramWebhookConfigured
+} from '$lib/server/telegram';
 import { startTelegramPolling, stopTelegramPolling } from '$lib/server/telegramPolling';
 
 const PUBLIC_PATHS = new Set(['/healthz', '/api/telegram/webhook']);
@@ -83,4 +86,5 @@ if (updatesMode === 'polling') {
 } else {
 	stopTelegramPolling(`updates mode is ${updatesMode}`);
 	console.log(`Telegram updates mode: ${updatesMode} (webhook expected, polling disabled).`);
+	ensureTelegramWebhookConfigured();
 }

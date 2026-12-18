@@ -1,8 +1,11 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { env } from '$env/dynamic/private';
 import { handleTelegramCommand } from '$lib/server/telegramCommandRouter';
-import { isAllowedTelegramChat, sendTelegramMessage } from '$lib/server/telegram';
+import {
+	getTelegramWebhookSecret,
+	isAllowedTelegramChat,
+	sendTelegramMessage
+} from '$lib/server/telegram';
 
 /**
  * Telegram webhook setup:
@@ -38,7 +41,7 @@ function jsonResponse(body: Record<string, unknown>, status: number): Response {
 }
 
 export const POST: RequestHandler = async ({ request }) => {
-	const expectedSecret = env.TELEGRAM_WEBHOOK_SECRET?.trim();
+	const expectedSecret = getTelegramWebhookSecret();
 	if (!expectedSecret) {
 		console.error('Telegram webhook rejected: TELEGRAM_WEBHOOK_SECRET is not configured.');
 		return jsonResponse({ ok: false, error: 'Webhook is not configured' }, 503);
